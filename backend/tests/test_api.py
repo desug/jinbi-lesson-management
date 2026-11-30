@@ -2,7 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.security import create_access_token
@@ -107,6 +107,31 @@ def test_add_and_deduct_preserve_balance_and_ledger(client, db, accounts, admin_
     assert count(db, LessonRecord) == 2
     assert count(db, Payment) == 1
     assert Decimal(str(response.json()["record"]["remainingHours"])) == subject.remaining_hours
+
+
+def test_lesson_response_requires_no_transaction_after_commit(client, db, accounts, admin_headers, monkeypatch):
+    payload = lesson_payload(accounts[1])
+    committed = False
+    original_commit = db.commit
+    db.expire_on_commit = True
+
+    def commit():
+        nonlocal committed
+        original_commit()
+        committed = True
+
+    def reject_after_commit(session, transaction, connection):
+        if committed:
+            raise AssertionError("Unexpected database transaction after commit")
+
+    monkeypatch.setattr(db, "commit", commit)
+    event.listen(db, "after_begin", reject_after_commit)
+    try:
+        response = client.post("/admin/lesson/change", headers=admin_headers, json=payload)
+        assert response.status_code == 200
+        assert response.json()["subject"]["remainingHours"] == response.json()["record"]["remainingHours"]
+    finally:
+        event.remove(db, "after_begin", reject_after_commit)
 
 
 def test_insufficient_hours_roll_back_without_ledger(client, db, accounts, admin_headers):

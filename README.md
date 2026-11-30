@@ -1,5 +1,7 @@
 # Jinbi Lesson Management · 课时管理系统
 
+课时变更使用事务和行锁，并在提交前生成响应快照；管理员详情读取结束后释放读事务。历史并发测试、连接池诊断及其适用边界见[性能记录](docs/PERFORMANCE.md)。
+
 [![CI](https://github.com/desug/jinbi-lesson-management/actions/workflows/ci.yml/badge.svg)](https://github.com/desug/jinbi-lesson-management/actions/workflows/ci.yml)
 
 面向培训机构的课时管理项目，采用 **UniApp + Vue 2 / FastAPI / MySQL**，提供管理员和学生两种使用入口。
@@ -141,6 +143,6 @@ node --experimental-vm-modules --test tests/frontend/flows.test.mjs
 
 ## 当前限制与许可
 
-学生手机号登录尚无可靠归属验证或登录限流；CORS 当前开放；部分日志包含业务信息，部分错误包含内部详情。`DEBUG=false` 不会自动消除这些输出。项目未经过生产安全评审、负载测试或真实数据合规评估，未宣称生产可用性或性能指标。
+学生手机号登录尚无可靠归属验证或登录限流；CORS 当前开放；部分日志包含业务信息，部分错误包含内部详情。`DEBUG=false` 不会自动消除这些输出。源项目曾在隔离本机进行负载测试，范围和限制见[性能记录](docs/PERFORMANCE.md)；本展示仓库的当前改动尚未完成相同负载验证。项目未经过生产安全评审或真实数据合规评估，未宣称生产可用性或生产性能指标。
 
 仓库不包含本地 `.env`、业务数据库、原项目 Git 历史或原始学生数据。当前未提供有效署名的 LICENSE，公开可见不等同于授予开源许可；第三方依赖遵循各自许可。

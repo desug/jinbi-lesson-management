@@ -30,10 +30,8 @@ export async function createFrontend() {
       catch { filename = path.join(filename, 'index.js'); }
     }
     if (!modules.has(filename)) {
-      const module = new vm.SourceTextModule(await fs.readFile(filename, 'utf8'),
-                                             { context, identifier: filename });
-      modules.set(filename, module);
-      await module.link(specifier => load(specifier, path.dirname(filename)));
+      modules.set(filename, fs.readFile(filename, 'utf8').then(source =>
+        new vm.SourceTextModule(source, { context, identifier: filename })));
     }
     return modules.get(filename);
   }
@@ -41,6 +39,9 @@ export async function createFrontend() {
     requests, uni, respond: fn => { responder = fn; },
     async import(name) {
       const module = await load('@/' + name);
+      if (module.status === 'unlinked') {
+        await module.link((specifier, parent) => load(specifier, path.dirname(parent.identifier)));
+      }
       if (module.status === 'linked') await module.evaluate();
       return module.namespace;
     }
