@@ -561,7 +561,11 @@ def get_student_detail(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="未找到该学员",
         )
-    return build_student_profile(student)
+    profile = build_student_profile(student)
+    # This read-only endpoint has materialized the response. Return its connection
+    # before FastAPI schedules synchronous response validation.
+    db.rollback()
+    return profile
 
 
 def list_student_records_by_admin(
@@ -673,19 +677,24 @@ def change_lesson_hours(
         )
         db.add(record)
         db.flush()
-        # 科目余额、缴费记录、课时流水在一个事务中提交，保证数据一致。
-        db.commit()
-        db.refresh(subject)
-        db.refresh(record)
-
-        return LessonChangeResponse(
+        # Read MySQL's persisted precision under the same locks, then detach the
+        # response from ORM state before commit can expire it or release the locks.
+        subject, record = db.execute(
+            select(StudentSubject, LessonRecord)
+            .join(LessonRecord, LessonRecord.student_id == StudentSubject.student_id)
+            .where(StudentSubject.id == subject.id, LessonRecord.id == record.id)
+            .execution_options(populate_existing=True)
+        ).one()
+        response = LessonChangeResponse(
             success=True,
             ok=True,
             message="加课成功" if payload.change_type == "add" else "扣课成功",
             record_id=record.id,
             subject=build_subject_hours(subject),
-            record=build_lesson_record(record),
+            record=build_lesson_record(record, student_name=student.name),
         )
+        db.commit()
+        return response
     except HTTPException:
         db.rollback()
         raise
@@ -695,3 +704,6 @@ def change_lesson_hours(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"课时调整失败：{exc}",
         ) from exc
+    except Exception:
+        db.rollback()
+        raise

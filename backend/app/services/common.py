@@ -62,7 +62,7 @@ def format_datetime(value) -> str:
     return value.strftime("%Y-%m-%d %H:%M:%S")
 
 
-def build_lesson_record(record: LessonRecord) -> LessonRecordResponse:
+def build_lesson_record(record: LessonRecord, *, student_name: str | None = None) -> LessonRecordResponse:
     # 对外统一使用 recordDate；createdAt 保留给旧前端，值与 recordDate 保持一致。
     record_datetime = record.record_date or record.created_at
     record_date = format_datetime(record_datetime)
@@ -71,10 +71,12 @@ def build_lesson_record(record: LessonRecord) -> LessonRecordResponse:
     hours = record.hours or Decimal("0")
     remaining_hours = record.remaining_hours if record.remaining_hours is not None else Decimal("0")
     remark = (record.remark or "").strip() or "-"
+    if student_name is None and record.student is not None:
+        student_name = record.student.name
     return LessonRecordResponse(
         id=record.id,
         student_id=record.student_id,
-        student_name=record.student.name if getattr(record, "student", None) is not None else None,
+        student_name=student_name,
         subject_name=record.subject_name,
         change_type=change_type,
         change_type_text="加课时" if change_type == "add" else "扣课时",
